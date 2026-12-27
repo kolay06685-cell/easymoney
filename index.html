@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EasyEarnMm</title>
+  <!-- Telegram Mini App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; }
+    .container { max-width: 440px; margin: 0 auto; min-height: 100vh; background: #1e293b; display: flex; flex-direction: column; }
+    .hidden { display: none !important; }
+
+    /* Splash Screen */
+    #splash {
+      position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a, #1d4ed8);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 999;
+    }
+    #splash h1 { font-size: 2rem; margin: 0 0 10px; letter-spacing: 1px; }
+    .spinner {
+      width: 42px; height: 42px; border: 4px solid rgba(255,255,255,0.25);
+      border-top-color: #facc15; border-radius: 50%; animation: spin 0.9s linear infinite; margin-top: 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Header & Cards */
+    header {
+      background: #0f172a; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #334155;
+    }
+    header h2 { margin: 0; font-size: 1.15rem; color: #facc15; }
+    .tg-badge {
+      background: #1e293b; border: 1px solid #475569; color: #e2e8f0;
+      padding: 6px 10px; border-radius: 999px; font-size: 0.78rem; max-width: 190px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .content { padding: 16px; flex: 1; padding-bottom: 84px; }
+    .card {
+      background: #0f172a; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 14px;
+    }
+    .balance-num { font-size: 2.2rem; font-weight: bold; color: #facc15; margin: 6px 0; }
+
+    /* Inputs & Buttons */
+    input, select {
+      width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px;
+      border: 1px solid #475569; background: #1e293b; color: #fff; font-size: 0.95rem;
+    }
+    button {
+      width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 0.95rem;
+      font-weight: 600; cursor: pointer; background: #2563eb; color: #fff; margin-top: 6px;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+    .btn-gold { background: #eab308; color: #0f172a; }
+    .btn-gold:hover { background: #facc15; }
+
+    /* Msg */
+    .msg { font-size: 0.9rem; margin-top: 8px; padding: 8px 10px; border-radius: 8px; display: none; }
+    .msg.ok { display: block; background: rgba(22,163,74,0.2); color: #86efac; }
+    .msg.err { display: block; background: rgba(220,38,38,0.2); color: #fca5a5; }
+
+    /* Bottom Nav */
+    nav {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 440px;
+      background: #0f172a; border-top: 1px solid #334155; display: flex;
+    }
+    nav button {
+      flex: 1; margin: 0; border-radius: 0; background: transparent; color: #94a3b8;
+      padding: 12px 4px; font-size: 0.8rem;
+    }
+    nav button.active { color: #facc15; border-top: 2px solid #facc15; }
+
+    /* Leaderboard */
+    .leader-item {
+      display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #334155;
+    }
+    .leader-item:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+
+  <!-- 5-Second Loading Splash Screen -->
+  <div id="splash">
+    <h1>EasyEarnMm</h1>
+    <p style="margin:0; opacity:0.85;">Telegram ဖြင့် ချိတ်ဆက်နေပါသည်...</p>
+    <div class="spinner"></div>
+    <p id="splash-timer" style="margin-top:12px; font-size:0.9rem; opacity:0.8;">5s</p>
+  </div>
+
+  <div class="container">
+    <div id="app-screen">
+      <header>
+        <h2>EasyEarnMm</h2>
+        <div class="tg-badge" id="tg-badge">Telegram User</div>
+      </header>
+
+      <div class="content">
+        <!-- HOME TAB -->
+        <div id="tab-home">
+          <div class="card" style="text-align:center;">
+            <div style="color:#cbd5e1; font-size:0.9rem;" id="user-greeting">မင်္ဂလာပါ</div>
+            <div class="balance-num"><span id="coin-balance">0</span> Coins</div>
+            <div style="font-size:0.78rem; color:#94a3b8;" id="tg-id-text">Telegram ID: -</div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin:0 0 6px;">Daily Reward</h3>
+            <p style="margin:0 0 10px; font-size:0.9rem; color:#cbd5e1;">နေ့စဉ် ၅ Coin အခမဲ့ ရယူနိုင်ပါသည်။</p>
+            <button id="daily-btn" class="btn-gold">Daily Reward (+5 Coins) ယူမယ်</button>
+            <div id="daily-msg" class="msg"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin:0 0 6px;">Ad Task (ကြော်ငြာကြည့်ရန်)</h3>
+            <p style="margin:0 0 10px; font-size:0.9rem; color:#cbd5e1;">
+              ဒီနေ့ ကြည့်ပြီးသား: <strong><span id="task-count">0</span> / 100</strong>
+            </p>
+            <button id="ad-task-btn">ကြော်ငြာကြည့်မယ် (+1 Coin)</button>
+            <div id="task-msg" class="msg"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin:0 0 6px;">App Download Confirmation</h3>
+            <p style="margin:0 0 8px; font-size:0.85rem; color:#cbd5e1;">App ဒေါင်းပြီးပါက နာမည်ထည့်၍ အတည်ပြုပါ။</p>
+            <input type="text" id="dl-app-name" placeholder="Download လုပ်ခဲ့သော App နာမည်" />
+            <input type="text" id="dl-note" placeholder="မှတ်ချက် / ဖုန်းနံပါတ် (optional)" />
+            <button id="dl-submit-btn">အတည်ပြုချက် ပို့မယ်</button>
+            <div id="dl-msg" class="msg"></div>
+          </div>
+        </div>
+
+        <!-- LEADERBOARD TAB -->
+        <div id="tab-leaderboard" class="hidden">
+          <div class="card">
+            <h3 style="margin-top:0; color:#facc15;">Top-5 Earners</h3>
+            <div id="leaderboard-list">ဖတ်နေပါသည်...</div>
+            <button id="refresh-leader-btn" style="margin-top:12px;">ပြန်လည်စစ်ဆေးမယ်</button>
+          </div>
+        </div>
+
+        <!-- WITHDRAW TAB -->
+        <div id="tab-withdraw" class="hidden">
+          <div class="card">
+            <h3 style="margin-top:0; color:#facc15;">ငွေထုတ်ရန် (Kpay / Wave)</h3>
+            <p style="font-size:0.85rem; color:#cbd5e1;">အနိမ့်ဆုံး <strong>50,000 Coins</strong> ရှိမှ ထုတ်ယူနိုင်ပါမည်။</p>
+            <select id="wd-method">
+              <option value="Kpay">Kpay</option>
+              <option value="Wave">Wave</option>
+            </select>
+            <input type="text" id="wd-account-name" placeholder="အကောင့်နာမည်" />
+            <input type="text" id="wd-phone" placeholder="Kpay / Wave ဖုန်းနံပါတ်" />
+            <input type="number" id="wd-amount" value="50000" min="50000" placeholder="ထုတ်မည့် Coin ပမာဏ" />
+            <button id="wd-submit-btn" class="btn-gold">ငွေထုတ်တောင်းဆိုမယ်</button>
+            <div id="wd-msg" class="msg"></div>
+          </div>
+        </div>
+      </div>
+
+      <nav>
+        <button class="active" data-tab="home">Home</button>
+        <button data-tab="leaderboard">Top 5</button>
+        <button data-tab="withdraw">ငွေထုတ်</button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Firebase Modular SDK (CDN) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      increment,
+      collection,
+      addDoc,
+      query,
+      orderBy,
+      limit,
+      getDocs,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBkhOhuaqyZnq6ErZE67r3SaO-1rUr7eM0",
+      authDomain: "zoom-24b34.firebaseapp.com",
+      projectId: "zoom-24b34",
+      storageBucket: "zoom-24b34.firebasestorage.app",
+      messagingSenderId: "775574601478",
+      appId: "1:775574601478:web:c13c1a28d526b67951e887",
+      measurementId: "G-JD29Y6Y75E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Initialize Telegram WebApp
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+
+    // Build Telegram identity (fallback to browser guest if opened outside Telegram)
+    const telegramId = tgUser && tgUser.id ? String(tgUser.id) : "guest_browser";
+    const docId = "tg_" + telegramId;
+    const fullName = tgUser
+      ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || tgUser.username || "Telegram User"
+      : "Browser Test User";
+    const username = tgUser && tgUser.username ? "@" + tgUser.username : "";
+
+    document.getElementById("tg-badge").textContent = username || fullName;
+    document.getElementById("tg-id-text").textContent = "Telegram ID: " + telegramId;
+
+    // 5-second Splash Screen
+    let sec = 5;
+    const timerEl = document.getElementById("splash-timer");
+    const splashInterval = setInterval(() => {
+      sec--;
+      timerEl.textContent = sec > 0 ? sec + "s" : "Ready!";
+      if (sec <= 0) {
+        clearInterval(splashInterval);
+        document.getElementById("splash").classList.add("hidden");
+      }
+    }, 1000);
+
+    // Helpers
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const showMsg = (id, text, type = "ok") => {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = "msg " + type;
+    };
+
+    let userData = null;
+
+    async function initTelegramUser() {
+      const ref = doc(db, "users", docId);
+      const snap = await getDoc(ref);
+
+      if (!snap.exists()) {
+        const newUser = {
+          authProvider: "telegram",
+          telegramId,
+          username,
+          name: fullName,
+          coins: 0,
+          dailyTaskCount: 0,
+          lastDailyRewardDate: "",
+          lastTaskDate: todayStr(),
+          createdAt: serverTimestamp(),
+          lastLoginAt: serverTimestamp()
+        };
+        await setDoc(ref, newUser);
+        userData = newUser;
+      } else {
+        userData = snap.data();
+        await updateDoc(ref, {
+          name: fullName,
+          username,
+          lastLoginAt: serverTimestamp()
+        });
+        userData.name = fullName;
+        userData.username = username;
+      }
+
+      // Reset daily task counter on new day
+      if (userData.lastTaskDate !== todayStr()) {
+        await updateDoc(ref, { dailyTaskCount: 0, lastTaskDate: todayStr() });
+        userData.dailyTaskCount = 0;
+        userData.lastTaskDate = todayStr();
+      }
+
+      renderUser();
+      await loadLeaderboard();
+    }
+
+    function renderUser() {
+      document.getElementById("user-greeting").textContent = "မင်္ဂလာပါ၊ " + (userData.name || "User");
+      document.getElementById("coin-balance").textContent = (userData.coins || 0).toLocaleString();
+      document.getElementById("task-count").textContent = userData.dailyTaskCount || 0;
+
+      const dailyBtn = document.getElementById("daily-btn");
+      dailyBtn.disabled = userData.lastDailyRewardDate === todayStr();
+      dailyBtn.textContent = dailyBtn.disabled ? "ဒီနေ့အတွက် ယူပြီးပါပြီ" : "Daily Reward (+5 Coins) ယူမယ်";
+
+      const adBtn = document.getElementById("ad-task-btn");
+      adBtn.disabled = (userData.dailyTaskCount || 0) >= 100;
+    }
+
+    // Daily Reward (+5 Coins)
+    document.getElementById("daily-btn").addEventListener("click", async () => {
+      if (userData.lastDailyRewardDate === todayStr()) return;
+      const ref = doc(db, "users", docId);
+      await updateDoc(ref, {
+        coins: increment(5),
+        lastDailyRewardDate: todayStr()
+      });
+      userData.coins = (userData.coins || 0) + 5;
+      userData.lastDailyRewardDate = todayStr();
+      renderUser();
+      showMsg("daily-msg", "Daily Reward +5 Coins ရရှိပါပြီ!");
+    });
+
+    // Ad Task (+1 Coin, max 100/day)
+    document.getElementById("ad-task-btn").addEventListener("click", async () => {
+      if ((userData.dailyTaskCount || 0) >= 100) {
+        return showMsg("task-msg", "ဒီနေ့အတွက် အများဆုံး ၁၀၀ ခု ပြည့်သွားပါပြီ။", "err");
+      }
+      const ref = doc(db, "users", docId);
+      await updateDoc(ref, {
+        coins: increment(1),
+        dailyTaskCount: increment(1),
+        lastTaskDate: todayStr()
+      });
+      userData.coins = (userData.coins || 0) + 1;
+      userData.dailyTaskCount = (userData.dailyTaskCount || 0) + 1;
+      renderUser();
+      showMsg("task-msg", "+1 Coin ရရှိပါပြီ!");
+    });
+
+    // App Download Confirmation
+    document.getElementById("dl-submit-btn").addEventListener("click", async () => {
+      const appName = document.getElementById("dl-app-name").value.trim();
+      const note = document.getElementById("dl-note").value.trim();
+      if (!appName) return showMsg("dl-msg", "App နာမည် ထည့်ပါ။", "err");
+
+      await addDoc(collection(db, "appDownloads"), {
+        telegramId,
+        username,
+        userName: userData.name || fullName,
+        appName,
+        note,
+        status: "pending",
+        createdAt: serverTimestamp()
+      });
+      document.getElementById("dl-app-name").value = "";
+      document.getElementById("dl-note").value = "";
+      showMsg("dl-msg", "အတည်ပြုချက် ပို့ပြီးပါပြီ! စစ်ဆေးပြီး coin ထည့်ပေးပါမယ်။");
+    });
+
+    // Top-5 Leaderboard
+    async function loadLeaderboard() {
+      const listEl = document.getElementById("leaderboard-list");
+      listEl.textContent = "ဖတ်နေပါသည်...";
+      try {
+        const q = query(collection(db, "users"), orderBy("coins", "desc"), limit(5));
+        const snap = await getDocs(q);
+        if (snap.empty) {
+          listEl.textContent = "မရှိသေးပါ။";
+          return;
+        }
+        let html = "";
+        let rank = 1;
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          html += `<div class="leader-item">
+            <span>#${rank} ${d.name || "User"}</span>
+            <strong style="color:#facc15;">${(d.coins || 0).toLocaleString()} Coins</strong>
+          </div>`;
+          rank++;
+        });
+        listEl.innerHTML = html;
+      } catch (e) {
+        listEl.textContent = "Error: " + e.message;
+      }
+    }
+    document.getElementById("refresh-leader-btn").addEventListener("click", loadLeaderboard);
+
+    // Withdraw (min 50,000 Coins)
+    document.getElementById("wd-submit-btn").addEventListener("click", async () => {
+      const method = document.getElementById("wd-method").value;
+      const accountName = document.getElementById("wd-account-name").value.trim();
+      const phone = document.getElementById("wd-phone").value.trim();
+      const amount = parseInt(document.getElementById("wd-amount").value, 10);
+
+      if (!accountName || !phone) return showMsg("wd-msg", "နာမည်နဲ့ ဖုန်းနံပါတ် ပြည့်စုံစွာ ထည့်ပါ။", "err");
+      if (isNaN(amount) || amount < 50000) return showMsg("wd-msg", "အနိမ့်ဆုံး 50,000 Coins မှ ထုတ်နိုင်ပါသည်။", "err");
+      if ((userData.coins || 0) < amount) return showMsg("wd-msg", "လက်ကျန် Coin မလုံလောက်ပါ။", "err");
+
+      await addDoc(collection(db, "withdrawals"), {
+        telegramId,
+        username,
+        userName: userData.name || fullName,
+        method,
+        accountName,
+        phone,
+        amount,
+        status: "pending",
+        createdAt: serverTimestamp()
+      });
+
+      await updateDoc(doc(db, "users", docId), {
+        coins: increment(-amount)
+      });
+      userData.coins -= amount;
+      renderUser();
+      showMsg("wd-msg", `${method} ဖြင့် ${amount.toLocaleString()} Coins ငွေထုတ်တောင်းဆိုပြီးပါပြီ။`);
+    });
+
+    // Bottom Tab Navigation
+    document.querySelectorAll("nav button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        ["home", "leaderboard", "withdraw"].forEach((t) => {
+          document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+        });
+        if (tab === "leaderboard") loadLeaderboard();
+      });
+    });
+
+    initTelegramUser();
+  </script>
+</body>
+</html>
